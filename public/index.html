@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CricPulse — Free Live Cricket Scores</title>
+  <meta name="description" content="Free-tier friendly live cricket scoreboard with smart server-side caching, real-time score updates, scorecards, and commentary." />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+          <circle cx="14" cy="14" r="12" fill="currentColor" opacity="0.14" />
+          <circle cx="14" cy="14" r="10" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M9 6.8c3.2 4.2 3.2 10.2 0 14.4M19 6.8c-3.2 4.2-3.2 10.2 0 14.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.5" />
+        </svg>
+        <div>
+          <h1 class="brand-title">CricPulse</h1>
+          <p class="brand-subtitle" id="modeSubtitle">Live Cricket · Cached Free Tier</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="quota-chip" id="openSettingsBtn" aria-label="API quota and settings">
+          <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+          <span id="quotaChipText" class="tabular">Demo Live</span>
+        </button>
+        <button type="button" class="icon-btn" id="refreshBtn" title="Refresh scores" aria-label="Refresh scores">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="liveAnnouncer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <div id="errorBanner" class="banner banner-warning" role="alert" hidden></div>
+
+    <div class="toolbar">
+      <div class="tablist" role="tablist" aria-label="Match filter">
+        <button type="button" role="tab" id="tab-live" aria-selected="true" tabindex="0" data-filter="live">
+          Live <span class="tab-count" id="count-live">0</span>
+        </button>
+        <button type="button" role="tab" id="tab-completed" aria-selected="false" tabindex="-1" data-filter="completed">
+          Results <span class="tab-count" id="count-completed">0</span>
+        </button>
+        <button type="button" role="tab" id="tab-upcoming" aria-selected="false" tabindex="-1" data-filter="upcoming">
+          Upcoming <span class="tab-count" id="count-upcoming">0</span>
+        </button>
+        <button type="button" role="tab" id="tab-all" aria-selected="false" tabindex="-1" data-filter="all">
+          All <span class="tab-count" id="count-all">0</span>
+        </button>
+      </div>
+
+      <p class="sync-meta tabular" id="syncMeta">Updating…</p>
+    </div>
+
+    <section class="priority-bar" id="priorityBar" aria-label="Today's active polling window" hidden>
+      <div class="priority-bar-main">
+        <span class="badge badge-priority" id="priorityBarTag">Priority</span>
+        <strong id="priorityBarReason">India Priority · 6 teams (3 matches)</strong>
+      </div>
+      <span class="priority-bar-time tabular" id="priorityBarTime">—</span>
+    </section>
+
+    <div id="panel-live" role="tabpanel" aria-labelledby="tab-live">
+      <div class="match-grid" id="grid-live"></div>
+    </div>
+    <div id="panel-completed" role="tabpanel" aria-labelledby="tab-completed" hidden="until-found">
+      <div class="match-grid" id="grid-completed"></div>
+    </div>
+    <div id="panel-upcoming" role="tabpanel" aria-labelledby="tab-upcoming" hidden="until-found">
+      <div class="match-grid" id="grid-upcoming"></div>
+    </div>
+    <div id="panel-all" role="tabpanel" aria-labelledby="tab-all" hidden="until-found">
+      <div class="match-grid" id="grid-all"></div>
+    </div>
+  </main>
+
+  <footer class="container site-footer">
+    <p>All users share one cached backend feed — zero per-user API quota cost.</p>
+  </footer>
+
+  <!-- Match Detail Dialog -->
+  <dialog id="matchDialog" class="modal" closedby="any" aria-labelledby="matchDialogTitle">
+    <div class="modal-head">
+      <div>
+        <p class="modal-eyebrow" id="matchDialogSeries"></p>
+        <h2 id="matchDialogTitle" class="modal-title">Match Centre</h2>
+        <p class="modal-sub" id="matchDialogVenue"></p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close match details" autofocus>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </form>
+    </div>
+
+    <div class="modal-body" id="matchDialogBody"></div>
+  </dialog>
+
+  <!-- Free-Tier Quota & Settings Dialog -->
+  <dialog id="settingsDialog" class="modal modal-compact" closedby="any" aria-labelledby="settingsDialogTitle">
+    <div class="modal-head">
+      <div>
+        <p class="modal-eyebrow">Backend Caching Proxy</p>
+        <h2 id="settingsDialogTitle" class="modal-title">Free-Tier Quota &amp; Setup</h2>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close settings" autofocus>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </form>
+    </div>
+
+    <div class="modal-body settings-stack">
+      <section class="quota-summary">
+        <div class="quota-row">
+          <span>Active Data Source</span>
+          <strong id="stProvider">Demo Mode</strong>
+        </div>
+        <div class="quota-row">
+          <span>Match-Window State</span>
+          <strong id="stWindowState">Overlap Live</strong>
+        </div>
+        <div class="quota-row">
+          <span>Daily API Calls Used</span>
+          <strong id="stUsage" class="tabular">0 / 100</strong>
+        </div>
+        <div class="meter-track" aria-hidden="true">
+          <div class="meter-fill" id="stMeter"></div>
+        </div>
+        <div class="quota-row muted">
+          <span>Adaptive Live Interval</span>
+          <span id="stTtl" class="tabular">~126s</span>
+        </div>
+        <div class="quota-row muted">
+          <span>Next Upstream Sync</span>
+          <span id="stNext" class="tabular">—</span>
+        </div>
+        <p class="calc-note">1 API request fetches <strong>all overlapping live matches</strong> at once — no extra cost when 2+ games run together.</p>
+      </section>
+
+      <section class="calc-box">
+        <h3 class="section-heading">Focus Your 100 Free Hits / Day</h3>
+        <div class="preset-row" role="group" aria-label="Match window presets">
+          <button type="button" class="preset-btn" data-sec="36">1h Peak (36s)</button>
+          <button type="button" class="preset-btn" data-sec="126">3.5h T20 (2.1m)</button>
+          <button type="button" class="preset-btn" data-sec="300">8.3h All-Match (5m)</button>
+          <button type="button" class="preset-btn" data-sec="900">24h (15m)</button>
+        </div>
+        <label class="slider-label" for="pollSlider">
+          <span>Poll every <strong id="pollSecLabel" class="tabular">5 min</strong> during live play</span>
+          <span id="pollFitBadge" class="badge badge-ok">Free 8.3h Window</span>
+        </label>
+        <input type="range" id="pollSlider" min="10" max="1800" step="10" value="300" />
+        <p class="calc-note tabular" id="pollCalcOutput">100 free hits cover 8.3 hrs of live play (0 req/hr when idle)</p>
+      </section>
+
+      <section class="setup-box">
+        <h3 class="section-heading">Connect a Free Live API Key</h3>
+        <p class="calc-note">Add a free key in <code>.env</code> and restart <code>npm start</code>:</p>
+        <pre class="code-block"><code># Option 1: CricketData.org (100 free/day)
+CRICKETDATA_API_KEY=your_key_here
+
+# Option 2: Highlightly (100 free/day)
+HIGHLIGHTLY_API_KEY=your_key_here</code></pre>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "cricpulse-live-free",
+  "version": "1.0.0",
+  "description": "Free-tier friendly live cricket scoreboard with server-side caching proxy and quota guard",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/server.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
